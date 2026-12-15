@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Maqsadlarim</title>
+<meta name="claude:search" content="Maqsadlar va kunlik rejalar ilovasi. Foydalanuvchi o‘z maqsad ro‘yxatlarini nomlaydi (masalan, o‘qilgan kitoblar), ichiga kunlik vazifa qo‘shadi: kitob nomi, betlar soni, tugash vaqti va ✓ katakcha. Toza, mobilga mos ko‘rinish. Boshqa nomlari: to-do, habit tracker, kitob rejasi.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--tx:#1d1d1b;--mu:#76746d;--ac:#2f7d5b;--ac2:#e3f1ea;--bd:#e4e1d8;--rd:#c0392b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#161715;--card:#222421;--tx:#efeee9;--mu:#9a988f;--ac:#5fc08f;--ac2:#25382f;--bd:#363832;--rd:#ef7a6c}}
+:root[data-theme="dark"]{--bg:#161715;--card:#222421;--tx:#efeee9;--mu:#9a988f;--ac:#5fc08f;--ac2:#25382f;--bd:#363832;--rd:#ef7a6c}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+#app{max-width:560px;margin:0 auto;padding:16px}
+h1{font-size:24px;margin:8px 0 14px}h2{font-size:20px;margin:0}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.row{display:flex;gap:8px;align-items:center}.grow{flex:1;min-width:0}
+input{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:10px;width:100%}
+button{font:inherit;border:0;border-radius:10px;padding:10px 14px;background:var(--ac);color:#fff;cursor:pointer}
+button.g{background:transparent;color:var(--mu);padding:6px 10px}button.d{background:transparent;color:var(--rd);padding:6px 10px}
+.mu{color:var(--mu);font-size:14px}.bar{height:6px;background:var(--bd);border-radius:4px;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:var(--ac)}
+.goal{cursor:pointer}.t{display:flex;gap:12px;align-items:flex-start}
+.t input[type=checkbox]{width:26px;height:26px;margin-top:2px;accent-color:var(--ac);flex:none}
+.done .nm{text-decoration:line-through;color:var(--mu)}.nm{font-weight:600}
+.chip{display:inline-block;background:var(--ac2);color:var(--ac);border-radius:8px;padding:2px 8px;font-size:13px;margin:4px 6px 0 0}
+.late{background:transparent;color:var(--rd);border:1px solid var(--rd)}
+.f{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.f .w{grid-column:1/3}
+#ban{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 10px);background:var(--ac);color:#fff;border-radius:14px;padding:14px;z-index:9;display:none}
+</style>
+</head>
+<body>
+<div id="ban"></div>
+<div id="app"></div>
+<script>
+var K='maqsad-v1',S={goals:[]},cur=null,del=null,day=td(),fired={};
+try{S=JSON.parse(localStorage.getItem(K))||S}catch(e){}
+function save(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
+function td(d){d=d||new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function uid(){return Math.random().toString(36).slice(2,9)}
+function G(){return S.goals.find(function(g){return g.id===cur})}
+function shift(n){var p=day.split('-');var d=new Date(+p[0],+p[1]-1,+p[2]+n);day=td(d);render()}
+function left(t){if(t.done||!t.time||t.date!==td())return'';var n=new Date(),p=t.time.split(':'),m=(+p[0]*60+ +p[1])-(n.getHours()*60+n.getMinutes());
+if(m<0)return'<span class="chip late">Vaqt tugadi</span>';return'<span class="chip">Qoldi: '+(m>=60?Math.floor(m/60)+' soat ':'')+(m%60)+' daq</span>'}
+function books(g){var b=g.books||[],h='<div class="card"><b>Kitoblar va muddat</b>';
+b.forEach(function(k){var rd=g.tasks.reduce(function(s,t){return s+(t.done&&t.title.trim().toLowerCase()===k.title.trim().toLowerCase()?(+t.pages||0):0)},0),rem=Math.max(0,k.total-rd),pc=Math.min(100,rd/k.total*100),info='';
+if(rem===0)info='<span class="chip">Tugatildi 🎉</span>';else if(k.end){var p=k.end.split('-'),e=new Date(+p[0],+p[1]-1,+p[2]),n=new Date();n=new Date(n.getFullYear(),n.getMonth(),n.getDate());var dl=Math.round((e-n)/864e5)+1;info=dl>0?'<span class="chip">'+dl+' kun qoldi</span><span class="chip">Kuniga ~'+Math.ceil(rem/dl)+' bet</span>':'<span class="chip late">Muddat o‘tdi</span>'}
+h+='<div style="margin-top:10px"><div class="row"><div class="grow nm">'+esc(k.title)+'</div><button class="d" data-a="delb" data-id="'+k.id+'">✕</button></div><div class="mu">'+rd+' / '+k.total+' bet o‘qildi · qoldi '+rem+'</div><div class="bar"><i style="width:'+pc+'%"></i></div>'+info+'</div>'});
+h+='<div class="f"><input id="bt" class="w" placeholder="Kitob nomi"><input id="bn" type="number" min="1" inputmode="numeric" placeholder="Umumiy bet"><input id="be" type="date"><button class="w" data-a="addb">Kitob qo‘shish</button></div><div class="mu" style="margin-top:6px">Muddatni tanlasangiz, kuniga necha bet o‘qish kerakligi hisoblanadi. Reja nomi kitob nomi bilan bir xil bo‘lsa, ✓ qilingan betlar qo‘shiladi.</div></div>';return h}
+function render(){var a=document.getElementById('app'),h='';
+if(!cur){h='<h1>Maqsadlarim</h1><div class="card"><div class="row"><input id="gn" placeholder="Yangi maqsad (masalan: N2 daraja kitoblari)"><button data-a="addg">Qo‘shish</button></div></div>';
+if(!S.goals.length)h+='<p class="mu">Hozircha maqsad yo‘q. Yuqoriga nom yozib qo‘shing.</p>';
+S.goals.forEach(function(g){var ts=g.tasks.filter(function(t){return t.date===td()}),dn=ts.filter(function(t){return t.done}).length;
+h+='<div class="card goal" data-a="open" data-id="'+g.id+'"><div class="row"><h2 class="grow">'+esc(g.name)+'</h2>'+(del===g.id?'<button class="d" data-a="delg2" data-id="'+g.id+'">Rostdan o‘chirilsinmi?</button>':'<button class="g" data-a="delg" data-id="'+g.id+'">✕</button>')+'</div><div class="mu">Bugun: '+dn+' / '+ts.length+' bajarildi</div><div class="bar"><i style="width:'+(ts.length?dn/ts.length*100:0)+'%"></i></div></div>'});
+h+='<p class="mu" style="margin-top:18px">Ogohlantirish ilova ochiq turganda ishlaydi. <button class="g" data-a="notif">🔔 Bildirishnomani yoqish</button></p>'}
+else{var g=G(),ts=g.tasks.filter(function(t){return t.date===day}),dn=ts.filter(function(t){return t.done}),pg=dn.reduce(function(s,t){return s+(+t.pages||0)},0);
+h='<div class="row"><button class="g" data-a="back">← Orqaga</button></div><h1>'+esc(g.name)+'</h1><div class="row card"><button class="g" data-a="prev">‹</button><div class="grow" style="text-align:center"><b>'+(day===td()?'Bugun':'')+'</b> '+day+'</div><button class="g" data-a="next">›</button></div>';
+h+=books(g);h+='<div class="card"><b>Reja qo‘shish</b><div class="f"><input id="tt" class="w" list="bl" placeholder="Kitob nomi / vazifa"><datalist id="bl">'+(g.books||[]).map(function(b){return'<option value="'+esc(b.title)+'">'}).join('')+'</datalist><input id="tp" type="number" min="1" inputmode="numeric" placeholder="Necha bet"><input id="tm" type="time"><button class="w" data-a="addt">Qo‘shish</button></div><div class="mu" style="margin-top:6px">Vaqtni belgilasangiz, shu vaqtda ogohlantiradi.</div></div>';
+h+='<div class="mu" style="margin:6px 2px">Bajarildi: '+dn.length+' / '+ts.length+' · Bugun o‘qilgan: '+pg+' bet</div>';
+if(!ts.length)h+='<p class="mu">Bu kunga reja yo‘q.</p>';
+ts.forEach(function(t){h+='<div class="card t'+(t.done?' done':'')+'"><input type="checkbox" data-a="chk" data-id="'+t.id+'"'+(t.done?' checked':'')+'><div class="grow"><div class="nm">'+esc(t.title)+'</div>'+(t.pages?'<span class="chip">'+esc(t.pages)+' bet</span>':'')+(t.time?'<span class="chip">⏰ '+t.time+'</span>':'')+left(t)+'</div><button class="d" data-a="delt" data-id="'+t.id+'">✕</button></div>'})}
+a.innerHTML=h}
+document.addEventListener('click',function(e){var el=e.target.closest('[data-a]');if(!el)return;var a=el.dataset.a,id=el.dataset.id;
+if(a==='chk'){var t=G().tasks.find(function(x){return x.id===id});t.done=el.checked;save();render();return}
+if(a==='addg'){var v=document.getElementById('gn').value.trim();if(v){S.goals.push({id:uid(),name:v,tasks:[]});save();render()}}
+else if(a==='open'){cur=id;day=td();del=null;render()}
+else if(a==='delg'){e.stopPropagation();del=id;render()}
+else if(a==='delg2'){e.stopPropagation();S.goals=S.goals.filter(function(g){return g.id!==id});del=null;save();render()}
+else if(a==='back'){cur=null;render()}
+else if(a==='prev')shift(-1);else if(a==='next')shift(1);
+else if(a==='addt'){var ti=document.getElementById('tt').value.trim();if(ti){G().tasks.push({id:uid(),date:day,title:ti,pages:document.getElementById('tp').value,time:document.getElementById('tm').value,done:false});save();render()}}
+else if(a==='delt'){var g=G();g.tasks=g.tasks.filter(function(x){return x.id!==id});save();render()}
+else if(a==='addb'){var g2=G(),bt=document.getElementById('bt').value.trim(),bn=+document.getElementById('bn').value;if(bt&&bn>0){(g2.books=g2.books||[]).push({id:uid(),title:bt,total:bn,end:document.getElementById('be').value});save();render()}}
+else if(a==='delb'){var g3=G();g3.books=(g3.books||[]).filter(function(x){return x.id!==id});save();render()}
+else if(a==='notif'){try{Notification.requestPermission()}catch(x){}}});
+function beep(){try{var c=new (window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator();o.connect(c.destination);o.frequency.value=880;o.start();setTimeout(function(){o.stop()},700)}catch(e){}}
+function tick(){var n=new Date(),hm=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0');
+S.goals.forEach(function(g){g.tasks.forEach(function(t){if(t.date===td()&&!t.done&&t.time===hm&&!fired[t.id+hm]){fired[t.id+hm]=1;
+var m='⏰ '+g.name+': '+t.title+(t.pages?' ('+t.pages+' bet)':'');var b=document.getElementById('ban');b.innerHTML=esc(m)+' <button class="g" style="color:#fff" onclick="this.parentNode.style.display=\'none\'">✕</button>';b.style.display='block';beep();
+try{if(Notification.permission==='granted')new Notification('Reja vaqti',{body:m})}catch(e){}}})});
+if(document.activeElement.tagName!=='INPUT')render()}
+var LN=null;try{LN=window.Capacitor&&Capacitor.registerPlugin('LocalNotifications')}catch(e){}
+function hs(s){var h=0;for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return Math.abs(h)%2000000000}
+async function sched(){if(!LN)return;try{await LN.requestPermissions();var p=await LN.getPending();if(p.notifications.length)await LN.cancel({notifications:p.notifications});var it=[];S.goals.forEach(function(g){g.tasks.forEach(function(t){if(t.done||!t.time)return;var at=new Date(t.date+'T'+t.time+':00');if(at>new Date())it.push({id:hs(t.id),title:'\u23f0 '+g.name,body:t.title+(t.pages?' ('+t.pages+' bet)':''),schedule:{at:at,allowWhileIdle:true}})})});if(it.length)await LN.schedule({notifications:it})}catch(e){}}
+var _sv=save;save=function(){_sv();sched()};sched();
+setInterval(tick,15000);render();
+</script>
+</body>
+</html>
